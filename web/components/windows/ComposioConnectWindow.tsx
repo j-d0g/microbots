@@ -11,13 +11,22 @@
  * OAuth callbacks handled via postMessage from /oauth/return page.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAgentStore } from "@/lib/store";
 import type { ConnectionStatus } from "@/lib/api/backend";
 import { KgShell, KgHeader } from "./kg-shell";
 import * as backend from "@/lib/api/backend";
 import { cn } from "@/lib/cn";
-import { RefreshCw, Link2, KeyRound, Loader2, CheckCircle2, Plug } from "lucide-react";
+import { ToolkitIcon } from "@/lib/integrations/icons";
+import {
+  RefreshCw,
+  Link2,
+  KeyRound,
+  Loader2,
+  CheckCircle2,
+  Plug,
+  AlertCircle,
+} from "lucide-react";
 
 const POLL_MS = 3_000;
 
@@ -44,15 +53,6 @@ const TOOLKIT_DISPLAY_NAMES: Record<string, string> = {
   perplexityai: "Perplexity",
 };
 
-const TOOLKIT_ICONS: Record<string, string> = {
-  slack: "🔷",
-  github: "⚙️",
-  gmail: "✉️",
-  linear: "📋",
-  notion: "📝",
-  perplexityai: "🔍",
-};
-
 export function ComposioConnectWindow({
   payload: _payload,
 }: {
@@ -67,6 +67,10 @@ export function ComposioConnectWindow({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<backend.BackendError | null>(null);
   const [connectingSlug, setConnectingSlug] = useState<string | null>(null);
+  const connectingSlugRef = useRef<string | null>(null);
+  useEffect(() => {
+    connectingSlugRef.current = connectingSlug;
+  }, [connectingSlug]);
   const [keyForms, setKeyForms] = useState<Record<string, Record<string, string>>>({});
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
 
@@ -127,17 +131,40 @@ export function ComposioConnectWindow({
     return () => window.clearInterval(tid);
   }, [userId, connectingSlug, pollConnections]);
 
-  // Listen for postMessage from /oauth/return popup
+  // Listen for postMessage from /oauth/return popup.
+  // After the popup signals completion, Composio may not have flipped the
+  // connection to ACTIVE yet — re-poll a few times with a short delay before
+  // clearing connectingSlug so the row's "connecting…" state survives the race.
   useEffect(() => {
+    const pendingTimeouts: number[] = [];
     const onMessage = (ev: MessageEvent) => {
       if (ev.origin !== window.location.origin) return;
-      if (ev.data?.kind === "composio-oauth") {
-        void pollConnections();
-        setConnectingSlug(null);
-      }
+      if (ev.data?.kind !== "composio-oauth") return;
+      let attempts = 0;
+      const tick = async () => {
+        attempts += 1;
+        await pollConnections();
+        const slug = connectingSlugRef.current;
+        const fresh = slug
+          ? useAgentStore.getState().connections.find((c) => c.slug === slug)
+          : undefined;
+        const terminal =
+          fresh?.status === "ACTIVE" ||
+          fresh?.status === "EXPIRED" ||
+          fresh?.status === "FAILED";
+        if (terminal || attempts >= 4) {
+          setConnectingSlug(null);
+          return;
+        }
+        pendingTimeouts.push(window.setTimeout(() => void tick(), 800));
+      };
+      void tick();
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      for (const t of pendingTimeouts) window.clearTimeout(t);
+    };
   }, [pollConnections]);
 
   const handleConnect = async (slug: string) => {
@@ -232,17 +259,40 @@ export function ComposioConnectWindow({
       />
 
       <div className="muji-scroll min-h-0 flex-1 overflow-y-auto p-3">
+        {error && (
+          <div
+            role="alert"
+            className="mb-3 flex items-start gap-2 rounded border border-confidence-low/40 bg-confidence-low/5 px-3 py-2"
+          >
+            <AlertCircle
+              size={12}
+              className="mt-[2px] shrink-0 text-confidence-low"
+            />
+            <p className="font-mono text-[11px] leading-snug text-confidence-low">
+              {error.message}
+            </p>
+          </div>
+        )}
         {!userId ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <Plug size={18} strokeWidth={1.25} className="text-ink-35" />
             <p className="max-w-[280px] font-mono text-[12px] text-ink-60">
               set a user_id in settings to connect integrations.
             </p>
+            <button
+              type="button"
+              onClick={() =>
+                useAgentStore.getState().openWindow("settings")
+              }
+              className="rounded border border-accent-indigo px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-accent-indigo transition-colors hover:bg-accent-indigo hover:text-white"
+            >
+              open settings →
+            </button>
           </div>
         ) : (
           <KgShell
             loading={loading && toolkits.length === 0}
-            error={error}
+            error={null}
             empty={orderedToolkits.length === 0}
             emptyHint="No toolkits available. Check backend health."
             onRetry={pollConnections}
@@ -253,7 +303,6 @@ export function ComposioConnectWindow({
                 const isOAuth = tk.auth_scheme === "OAUTH2";
                 const isApiKey = tk.auth_scheme === "API_KEY";
                 const displayName = TOOLKIT_DISPLAY_NAMES[tk.slug] ?? tk.name ?? tk.slug;
-                const icon = TOOLKIT_ICONS[tk.slug] ?? "🔧";
 
                 return (
                   <div
@@ -267,9 +316,7 @@ export function ComposioConnectWindow({
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-base" aria-hidden>
-                          {icon}
-                        </span>
+                        <ToolkitIcon slug={tk.slug} size={20} />
                         <div>
                           <p className="font-mono text-[12px] text-ink-90">
                             {displayName}
