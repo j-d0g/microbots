@@ -344,6 +344,147 @@ test.describe("Composio Connect window — E2E", () => {
     });
   });
 
+  test("renders Connect buttons even when backend omits auth_scheme", async ({ page }) => {
+    // Regression for the live-walkthrough bug: deployed backend returns
+    // only {slug, name, auth_config_id} — no auth_scheme, no
+    // expected_input_fields. The frontend normalizer in backend.ts
+    // (`normalizeToolkit`) must fill these in so the UI keeps working.
+    // This e2e closes the gap the unit suite alone covered.
+    const partialToolkits = {
+      toolkits: [
+        { slug: "slack", name: "Slack", auth_config_id: "ac_s" },
+        { slug: "github", name: "GitHub", auth_config_id: "ac_g" },
+        { slug: "gmail", name: "Gmail", auth_config_id: "ac_gm" },
+        { slug: "linear", name: "Linear", auth_config_id: "ac_l" },
+        { slug: "notion", name: "Notion", auth_config_id: "ac_n" },
+        { slug: "perplexityai", name: "Perplexity", auth_config_id: "ac_p" },
+      ],
+    };
+
+    await bypassOnboarding(page);
+    // Inline mocks — we override the toolkits route with the partial
+    // shape rather than going through setupMocks().
+    await page.route("**/api/composio/toolkits**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(partialToolkits),
+      }),
+    );
+    await page.route("**/api/composio/connections**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user_id: "demo_user", connections: [] }),
+      }),
+    );
+    await page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "ok",
+          service: "microbots",
+          surreal: { ok: true },
+          composio: { ok: true },
+        }),
+      }),
+    );
+    await page.route("**/api/kg/**", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+
+    await page.goto(FRONTEND, { waitUntil: "networkidle" });
+    await openComposioConnect(page, "demo_user");
+    const win = page.getByTestId("centre-composio_connect");
+    await expect(win).toBeVisible({ timeout: 5_000 });
+
+    // All 5 OAuth toolkits must show a Connect button — proves the
+    // normalizer defaulted auth_scheme to OAUTH2 for the slugs not in
+    // API_KEY_SLUGS.
+    await expect(win.getByText("Gmail").first()).toBeVisible({ timeout: 5_000 });
+    const connectButtons = win.getByRole("button", { name: /^connect$/i });
+    // 5 OAuth Connect buttons. The Perplexity API-key submit button
+    // does not render here because `expected_input_fields` is [] in
+    // the partial backend payload — the form is gated on
+    // `expected_input_fields.length > 0`. That's a separate
+    // backend-shape concern (covered by the perplexity scenario above
+    // which uses the full TOOLKITS payload).
+    await expect(connectButtons).toHaveCount(5, { timeout: 5_000 });
+
+    // Perplexity row must still render (proves it didn't crash on
+    // missing fields), and the row's status is "not connected" —
+    // i.e. the normalizer pinned it to API_KEY (so no OAuth button)
+    // but the API-key form is suppressed for empty fields.
+    await expect(win.getByText("Perplexity").first()).toBeVisible();
+    const apiKeyHeader = win.getByText(/api key required/i);
+    // No API-key form (no expected_input_fields).
+    await expect(apiKeyHeader).toHaveCount(0);
+  });
+
+  test("IntegrationsSideline shows brand icons + status dots when window pinned", async ({
+    page,
+  }) => {
+    // The IntegrationsSideline only renders when a window of kind
+    // `integrations` is on the sideline (pinned or demoted). We open
+    // the integrations window then pin it via the store so the
+    // sideline body mounts.
+    await bypassOnboarding(page);
+    await setupMocks(page, {
+      connections: [
+        { toolkit: "gmail", status: "ACTIVE", id: "ca_gm" },
+        { toolkit: "slack", status: "INITIATED", id: "ca_sl" },
+      ],
+    });
+    await page.goto(FRONTEND, { waitUntil: "networkidle" });
+
+    await page.waitForFunction(() => Boolean((window as any).__store), null, {
+      timeout: 5_000,
+    });
+    // Open the integrations window, then pin it so it renders on the
+    // sideline (where IntegrationsSideline lives).
+    await page.evaluate(() => {
+      const s = (window as any).__store;
+      s.getState().setUserId("demo_user");
+      // Seed connections directly — the sideline reads straight from
+      // store and does not fetch on its own (StoreBridge would on
+      // user-id change, but our route mocks already cover that path).
+      s.getState().setConnections([
+        { slug: "gmail", status: "ACTIVE" },
+        { slug: "slack", status: "INITIATED" },
+      ]);
+      // Open integrations and pin it. Then open another window so
+      // integrations isn't the active window — the stage-manager
+      // routes pinned non-active windows to the left sideline.
+      const id = s.getState().openWindow("integrations");
+      s.getState().pinWindow(id);
+      s.getState().openWindow("settings");
+    });
+    await page.waitForTimeout(400);
+
+    // The sideline tile is keyed by kind via data-testid.
+    const sideline = page.getByTestId("sideline-integrations");
+    await expect(sideline).toBeVisible({ timeout: 5_000 });
+
+    // Two list rows — one per connection — show slugs + status dots.
+    await expect(sideline.getByText("gmail")).toBeVisible();
+    await expect(sideline.getByText("slack")).toBeVisible();
+
+    // aria-label on the dot reflects the status — used by the row
+    // semantics. ACTIVE = bg-confidence-high (green), INITIATED =
+    // bg-yellow-400 (yellow). We don't assert raw colors (tokens vary
+    // between themes); we assert the aria-label which is stable.
+    await expect(sideline.locator('[aria-label="ACTIVE"]')).toBeVisible();
+    await expect(sideline.locator('[aria-label="INITIATED"]')).toBeVisible();
+
+    // Brand icons render at size 14 — the ToolkitIcon mounts <img>
+    // for known slugs. The sideline list is pointer-events-none, but
+    // images still render in the DOM.
+    const iconImgs = sideline.locator('img[src*="/integrations/"]');
+    await expect(iconImgs.first()).toBeVisible({ timeout: 5_000 });
+    expect(await iconImgs.count()).toBeGreaterThanOrEqual(2);
+  });
+
   test("CommandBar suggestion 'connect integrations' opens window (audit D1)", async ({ page }) => {
     await bypassOnboarding(page);
     await setupMocks(page, { connections: [] });
