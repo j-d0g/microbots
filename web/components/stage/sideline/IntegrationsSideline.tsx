@@ -3,21 +3,13 @@
 import { Link2, Plug } from "lucide-react";
 import { useAgentStore, type WindowState } from "@/lib/store";
 import { cn } from "@/lib/cn";
+import { ToolkitIcon } from "@/lib/integrations/icons";
 
 const STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-confidence-high",
   INITIATED: "bg-yellow-400",
   EXPIRED: "bg-confidence-low",
   FAILED: "bg-confidence-low",
-};
-
-const TOOLKIT_ICONS: Record<string, string> = {
-  slack: "🔷",
-  github: "⚙️",
-  gmail: "✉️",
-  linear: "📋",
-  notion: "📝",
-  perplexityai: "🔍",
 };
 
 export function IntegrationsSideline({ win: _win }: { win: WindowState }) {
@@ -59,26 +51,11 @@ export function IntegrationsSideline({ win: _win }: { win: WindowState }) {
       ) : (
         <ul className="muji-scroll pointer-events-none min-h-0 flex-1 overflow-y-auto">
           {connections.map((conn, idx) => {
-            const isActive = conn.status === "ACTIVE";
-            const icon = TOOLKIT_ICONS[conn.slug];
             const dotColor = STATUS_COLORS[conn.status] ?? "bg-ink-35";
             return (
               <li key={conn.slug}>
                 <div className="flex items-center gap-2 px-3 py-2">
-                  {icon ? (
-                    <span className="shrink-0 text-[11px]" aria-hidden>
-                      {icon}
-                    </span>
-                  ) : (
-                    <Plug
-                      size={10}
-                      strokeWidth={1.5}
-                      className={cn(
-                        "shrink-0",
-                        isActive ? "text-confidence-high" : "text-ink-35",
-                      )}
-                    />
-                  )}
+                  <ToolkitIcon slug={conn.slug} size={14} />
                   <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-90">
                     {conn.slug}
                   </span>
