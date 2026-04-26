@@ -22,6 +22,8 @@ import {
 } from "@/lib/kg-client";
 import { KgShell, KgHeader } from "./kg-shell";
 import { cn } from "@/lib/cn";
+import { WorkflowGraphView } from "@/components/graph/workflow/WorkflowGraphView";
+import { skillChainToGraph } from "@/components/graph/workflow/types";
 
 export function WorkflowsWindow({
   payload,
@@ -33,6 +35,8 @@ export function WorkflowsWindow({
     (payload?.slug as string) ?? null,
   );
   const [editing, setEditing] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "graph">("list");
+  const workflowGraphs = useAgentStore((s) => s.workflowGraphs);
 
   const seed = (payload?.workflows as Workflow[] | undefined) ?? null;
   const fetcher = useCallback(
@@ -46,17 +50,45 @@ export function WorkflowsWindow({
   );
   const selected = list.find((w) => w.slug === selectedSlug) ?? null;
 
+  // Resolve which graph to render in graph mode: prefer an
+  // agent-emitted graph keyed by selected slug, then the
+  // unscoped/active graph, then a fallback derived from skill_chain.
+  const graphForView = useMemo(() => {
+    if (selected) {
+      const keyed = workflowGraphs[selected.slug];
+      if (keyed && keyed.steps.length > 0) return keyed;
+    }
+    const active = workflowGraphs.__active__;
+    if (active && active.steps.length > 0) return active;
+    if (selected) {
+      const fallback = skillChainToGraph(selected.skill_chain);
+      if (fallback.steps.length > 0) return fallback;
+    }
+    return null;
+  }, [selected, workflowGraphs]);
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <KgHeader
         label="workflows"
         right={
-          <span className="font-mono text-[10px] text-ink-35">
-            {list.length} saved
-          </span>
+          <div className="flex items-center gap-2">
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <span className="font-mono text-[10px] text-ink-35">
+              {list.length} saved
+            </span>
+          </div>
         }
       />
 
+      {viewMode === "graph" ? (
+        <div
+          data-testid="wf-graph-pane"
+          className="muji-scroll min-h-0 flex-1 overflow-hidden p-2"
+        >
+          <WorkflowGraphView graph={graphForView} />
+        </div>
+      ) : (
       <div className="grid flex-1 min-h-0 grid-cols-[180px_1fr]">
         {/* list */}
         <div className="muji-scroll min-h-0 overflow-y-auto border-r border-rule/40 p-2">
@@ -133,6 +165,45 @@ export function WorkflowsWindow({
           </KgShell>
         </div>
       </div>
+      )}
+    </div>
+  );
+}
+
+function ViewModeToggle({
+  value,
+  onChange,
+}: {
+  value: "list" | "graph";
+  onChange: (next: "list" | "graph") => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      data-testid="wf-view-toggle"
+      className="flex items-center overflow-hidden rounded border border-rule/50 bg-paper-2/50 font-mono text-[10px]"
+    >
+      {(["list", "graph"] as const).map((mode) => {
+        const active = value === mode;
+        return (
+          <button
+            key={mode}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            data-testid={`wf-view-toggle-${mode}`}
+            onClick={() => onChange(mode)}
+            className={cn(
+              "px-2 py-0.5 uppercase tracking-wider transition-colors",
+              active
+                ? "bg-accent-indigo-soft text-accent-indigo"
+                : "text-ink-35 hover:text-ink-90",
+            )}
+          >
+            {mode}
+          </button>
+        );
+      })}
     </div>
   );
 }

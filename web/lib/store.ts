@@ -4,6 +4,12 @@ import { create } from "zustand";
 import { resolveMount, DOCK_PX_H } from "./agent/mount-points";
 import { WINDOW_REGISTRY } from "@/components/stage/window-registry";
 import type { ConversationTurn, IntentSummary } from "./agent/conversation-types";
+import type {
+  NodeStatus,
+  WorkflowStepEdge,
+  WorkflowStepGraph,
+  WorkflowStepNode,
+} from "@/components/graph/workflow/types";
 
 /**
  * Window kinds, schema-driven (v2).
@@ -383,7 +389,36 @@ export interface AgentStoreState {
   setCurrentIntent: (intent: IntentSummary | null) => void;
   addConversationTurn: (turn: ConversationTurn) => void;
   clearConversation: () => void;
+
+  /* --- workflow step-graph (in-memory, keyed by workflow slug) ---
+   *
+   * The visual n8n-style graph for the WorkflowsWindow's Graph tab.
+   * Independent of `Workflow.skill_chain` (KG-backed, flat list); the
+   * agent emits structured `{steps, edges}` graphs via the
+   * `workflows_update_step_graph` tool. Status flips during runs are
+   * applied via `setAllNodeStatuses` / `setNodeStatus`.
+   *
+   * Use `null` slug for the "currently composing / unscoped" graph
+   * (matches CodeWords' chat-thread-scoped behaviour).
+   */
+  workflowGraphs: Record<string, WorkflowStepGraph>;
+  activeWorkflowGraphSlug: string | null;
+  setWorkflowGraph: (slug: string | null, graph: WorkflowStepGraph) => void;
+  getWorkflowGraph: (slug: string | null) => WorkflowStepGraph | null;
+  setNodeStatus: (
+    nodeId: string,
+    status: NodeStatus,
+    slug?: string | null,
+  ) => void;
+  setAllNodeStatuses: (status: NodeStatus, slug?: string | null) => void;
+  clearWorkflowGraph: (slug: string | null) => void;
 }
+
+const ACTIVE_GRAPH_KEY = "__active__";
+function graphKey(slug: string | null | undefined): string {
+  return slug && slug.length > 0 ? slug : ACTIVE_GRAPH_KEY;
+}
+export type { WorkflowStepGraph, WorkflowStepNode, WorkflowStepEdge, NodeStatus };
 
 const MAX_VISIBLE_CARDS = 3;
 
@@ -424,7 +459,7 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
     })),
 
   /* --- ui mode --- */
-  uiMode: "windowed",
+  uiMode: "chat",
   setUiMode: (mode) => set({ uiMode: mode }),
   toggleUiMode: () =>
     set((s) => {
@@ -1021,5 +1056,55 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
       return { conversationHistory: newHistory };
     }),
   clearConversation: () => set({ conversationHistory: [], currentIntent: null }),
+
+  /* --- workflow step-graph slice --- */
+  workflowGraphs: {},
+  activeWorkflowGraphSlug: null,
+  setWorkflowGraph: (slug, graph) =>
+    set((s) => ({
+      workflowGraphs: { ...s.workflowGraphs, [graphKey(slug)]: graph },
+      activeWorkflowGraphSlug: slug ?? s.activeWorkflowGraphSlug,
+    })),
+  getWorkflowGraph: (slug) => {
+    const map = get().workflowGraphs;
+    const direct = map[graphKey(slug)];
+    if (direct) return direct;
+    // Fall back to the active/unscoped graph so freshly-emitted graphs
+    // surface without the agent having to name a slug.
+    const active = map[ACTIVE_GRAPH_KEY];
+    return active ?? null;
+  },
+  setNodeStatus: (nodeId, status, slug) =>
+    set((s) => {
+      const k = graphKey(slug ?? s.activeWorkflowGraphSlug);
+      const current = s.workflowGraphs[k];
+      if (!current) return s;
+      const next: WorkflowStepGraph = {
+        ...current,
+        steps: current.steps.map((n) =>
+          n.id === nodeId ? { ...n, status } : n,
+        ),
+      };
+      return { workflowGraphs: { ...s.workflowGraphs, [k]: next } };
+    }),
+  setAllNodeStatuses: (status, slug) =>
+    set((s) => {
+      const k = graphKey(slug ?? s.activeWorkflowGraphSlug);
+      const current = s.workflowGraphs[k];
+      if (!current) return s;
+      const next: WorkflowStepGraph = {
+        ...current,
+        steps: current.steps.map((n) => ({ ...n, status })),
+      };
+      return { workflowGraphs: { ...s.workflowGraphs, [k]: next } };
+    }),
+  clearWorkflowGraph: (slug) =>
+    set((s) => {
+      const k = graphKey(slug);
+      if (!(k in s.workflowGraphs)) return s;
+      const next = { ...s.workflowGraphs };
+      delete next[k];
+      return { workflowGraphs: next };
+    }),
 }));
 
