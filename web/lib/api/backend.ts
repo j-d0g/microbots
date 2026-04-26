@@ -228,9 +228,33 @@ async function api<T>(path: string, opts: ApiOpts = {}): Promise<T> {
 
 /* ============================== Composio ========================== */
 
+/** Slugs known to use API-key auth instead of OAuth2.
+ *  Used by `normalizeToolkit` to fill in `auth_scheme` if the backend
+ *  payload omits it. The deployed `microbots-app` build has been
+ *  observed to ship only `{slug,name,auth_config_id}` — this fallback
+ *  keeps the UI functional until the backend redeploy lands. */
+const API_KEY_SLUGS: ReadonlySet<string> = new Set(["perplexityai"]);
+
+/** Normalize a toolkit payload so downstream UI can rely on a complete
+ *  shape regardless of which backend version is responding. */
+function normalizeToolkit(t: Partial<Toolkit> & { slug: string; name: string }): Toolkit {
+  return {
+    slug: t.slug,
+    name: t.name,
+    auth_config_id: t.auth_config_id ?? "",
+    auth_scheme:
+      t.auth_scheme ?? (API_KEY_SLUGS.has(t.slug) ? "API_KEY" : "OAUTH2"),
+    expected_input_fields: t.expected_input_fields ?? [],
+  };
+}
+
 export async function getToolkits(): Promise<Toolkit[]> {
-  const r = await api<{ toolkits: Toolkit[] }>("/api/composio/toolkits");
-  return r.toolkits ?? [];
+  const r = await api<{ toolkits: Partial<Toolkit>[] }>("/api/composio/toolkits");
+  return (r.toolkits ?? [])
+    .filter((t): t is Partial<Toolkit> & { slug: string; name: string } =>
+      typeof t?.slug === "string" && typeof t?.name === "string",
+    )
+    .map(normalizeToolkit);
 }
 
 export async function connectToolkit(
@@ -459,10 +483,9 @@ export function updateUser(
 
 /* ============================== system ============================ */
 
-export async function listToolkits(): Promise<Toolkit[]> {
-  const r = await api<{ toolkits: Toolkit[] }>("/api/composio/toolkits");
-  return r.toolkits ?? [];
-}
+/** Alias kept for callers using the older name; both go through the same
+ *  normalization path. */
+export const listToolkits = getToolkits;
 
 export function getHealth(): Promise<HealthResponse> {
   return api<HealthResponse>("/api/health");
