@@ -177,7 +177,12 @@ export function ComposioConnectWindow({
       const callbackUrl = `${window.location.origin}/oauth/return`;
       const res = await backend.connectToolkit(userId, slug, callbackUrl);
       if (res.redirect_url) {
-        window.open(res.redirect_url, "_blank", "width=600,height=700,noopener");
+        // NOTE: do NOT pass `noopener` — we need `window.opener` to be set so
+        // /oauth/return can postMessage back into this window. Composio's
+        // OAuth domain is trusted (the postMessage handler still validates
+        // origin against window.location.origin since the callback page is
+        // hosted by us, not Composio).
+        window.open(res.redirect_url, "_blank", "width=600,height=700");
       }
     } catch (e) {
       setError(
