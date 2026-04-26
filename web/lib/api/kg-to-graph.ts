@@ -95,7 +95,9 @@ export function toGraph(bundle: KgBundle): {
   for (const i of bundle.integrations) {
     const a = integrationId(i.slug);
     for (const co of i.co_used_with_slugs ?? []) {
-      const b = integrationId(co.out.slug);
+      const coSlug = co?.out?.slug ?? co?.slug;
+      if (!coSlug) continue;
+      const b = integrationId(coSlug);
       pushLink(acc, a, b, "co_used_with");
     }
   }
@@ -151,8 +153,9 @@ export function toGraph(bundle: KgBundle): {
       layer: safeLayer("workflow"),
     });
     for (const step of w.skill_chain ?? []) {
-      // skill_chain.out.skill_slug — backend uses slugs, not full ids.
-      const skillId = `skill:${step.out.skill_slug}`;
+      const slug = step?.out?.skill_slug ?? step?.skill_slug;
+      if (!slug) continue;
+      const skillId = `skill:${slug}`;
       pushLink(acc, w.id, skillId, `step ${step.step_order}`);
     }
   }

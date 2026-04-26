@@ -31,12 +31,12 @@ import { getDummyPayload } from "@/lib/chat-dummy-payloads";
 import { cn } from "@/lib/cn";
 
 const SUGGESTIONS = [
-  "morning brief",
+  "what do you know about me?",
   "show me the graph",
-  "open the bug triage workflow",
-  "anything wrong with my stack?",
-  "draft the friday update",
-  "members",
+  "what skills have I built?",
+  "walk me through the deploy pipeline",
+  "who are my key people?",
+  "what integrations am I using?",
 ];
 
 const ROOMS: Array<{ kind: RoomKind; label: string }> = [
@@ -44,6 +44,7 @@ const ROOMS: Array<{ kind: RoomKind; label: string }> = [
   { kind: "memories", label: "memory" },
   { kind: "workflows", label: "workflows" },
   { kind: "skills", label: "skills" },
+  { kind: "integrations", label: "integrations" },
   { kind: "wiki", label: "wiki" },
   { kind: "settings", label: "settings" },
 ];

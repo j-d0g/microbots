@@ -18,7 +18,10 @@
  * Doc reference: docs/api-reference.md.
  */
 
-const DEFAULT_BASE = "https://app-bf31.onrender.com";
+const DEFAULT_BASE =
+  typeof window !== "undefined" && window.location.hostname === "localhost"
+    ? "http://localhost:8080"
+    : "https://app-bf31.onrender.com";
 
 /** Resolved at module load. SSR-safe — falls back to the default. */
 export const BASE_URL: string =

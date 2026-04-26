@@ -58,13 +58,8 @@ export function GraphRoom(_props: { payload?: Record<string, unknown> }) {
   const refresh = useCallback(() => setRefreshTick((n) => n + 1), []);
 
   useEffect(() => {
-    if (!userId) {
-      // Empty state shown below — no fetches without an identity.
-      setGraph({ nodes: [], links: [] });
-      setLoadError(null);
-      setLoading(false);
-      return;
-    }
+    // Single-tenant hackathon mode: fetch graph data even without a
+    // userId. The backend returns all data for the default namespace.
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
@@ -458,26 +453,15 @@ export function GraphRoom(_props: { payload?: Record<string, unknown> }) {
         {/* Live-data overlays (no userId / loading / error). The
             canvas mounts beneath; these stack on top so the existing
             zoom/pan etc. logic stays intact. */}
-        {!userId && (
-          <div
-            data-testid="graph-no-user"
-            className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-paper-1/95 px-6 text-center"
+        {!userId && allNodes.length > 0 && (
+          <button
+            type="button"
+            data-testid="graph-set-user-hint"
+            onClick={() => openWindow("settings")}
+            className="absolute bottom-4 left-4 z-30 inline-flex items-center gap-1.5 rounded-md border border-rule bg-paper-0/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-35 backdrop-blur-sm transition-colors hover:text-ink-60 hover:border-rule-strong"
           >
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-35">
-              graph
-            </p>
-            <p className="max-w-[40ch] text-[14px] leading-relaxed text-ink-90">
-              set your <span className="font-mono text-[12px]">user_id</span>{" "}
-              in settings to see your knowledge graph.
-            </p>
-            <button
-              type="button"
-              onClick={() => openWindow("settings")}
-              className="mt-2 inline-flex items-center rounded-sm border border-ink-90 bg-ink-90 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-paper-0 transition-colors duration-150 hover:bg-accent-indigo"
-            >
-              open settings →
-            </button>
-          </div>
+            set user_id in settings for personalized data →
+          </button>
         )}
         {userId && loading && allNodes.length === 0 && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center font-mono text-[11px] uppercase tracking-wider text-ink-35">
