@@ -45,7 +45,7 @@ const EXPECTED_TOOL_COUNTS: Record<string, number> = {
   entity_detail: 11,
   memories: 12,
   skills: 12,
-  workflows: 13,
+  workflows: 16,
   wiki: 13,
   chats_summary: 12,
   window_management: 19,

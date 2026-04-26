@@ -809,6 +809,9 @@ export function applyToolToSnapshot(
     case "workflows_browse_chain":
     case "workflows_edit_skill_chain":
     case "workflows_run_simulation":
+    case "workflows_update_step_graph":
+    case "workflows_view_step_graph":
+    case "workflows_set_node_status":
       return {
         snapshot: {
           ...snap,

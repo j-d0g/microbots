@@ -18,6 +18,39 @@ import type { Workflow } from "@/lib/api/backend";
 import type { AgentEvent } from "@/lib/agent-client";
 import type { WindowKind } from "@/lib/store";
 
+const WF_NODE_STATUS = z.enum(["idle", "active", "success", "error"]);
+const WF_NODE_CATEGORY = z.enum([
+  "processing",
+  "pipedream",
+  "composio",
+  "native",
+  "api",
+  "others",
+]);
+const WF_NODE_TYPE = z.enum([
+  "run-manually",
+  "run-on-trigger",
+  "run-on-schedule",
+  "standard",
+]);
+
+const WF_STEP_NODE = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().optional(),
+  integration: z.string().optional(),
+  category: WF_NODE_CATEGORY.default("processing"),
+  type: WF_NODE_TYPE.default("standard"),
+  status: WF_NODE_STATUS.default("idle"),
+  icon: z.string().optional(),
+});
+
+const WF_STEP_EDGE = z.object({
+  source: z.string().min(1),
+  target: z.string().min(1),
+  label: z.string().optional(),
+});
+
 /**
  * Returns a bag of workflow-specific tools for the agent.
  * Each tool operates within the workflows window context.
@@ -547,6 +580,74 @@ export function workflowsWindowTools(ctx: AgentToolCtx) {
           ok: result.ok ?? true,
         });
         return `Duplicated workflow '${source_slug}' as '${new_slug}'${new_name ? ` (${new_name})` : ""}. The new workflow is now selected.`;
+      },
+    }),
+
+    /**
+     * Replace the in-memory workflow step graph (n8n-style) for the
+     * given slug, or the unscoped/active graph if slug is omitted.
+     * The Graph tab in the WorkflowsWindow re-renders immediately.
+     */
+    workflows_update_step_graph: tool({
+      description:
+        "Replace the visual workflow step graph with the supplied steps and edges (n8n-style structured DAG). Steps need an id, label, category, and type; edges connect step ids. Use early in a build conversation and keep up to date as the plan evolves.",
+      inputSchema: z.object({
+        steps: z.array(WF_STEP_NODE).min(1),
+        edges: z.array(WF_STEP_EDGE).default([]),
+        slug: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            "Optional workflow slug to scope the graph to. Omit for the unscoped/in-progress graph.",
+          ),
+      }),
+      execute: async ({ steps, edges, slug }) => {
+        return dispatch("update_step_graph", {
+          steps,
+          edges,
+          ...(slug ? { slug } : {}),
+        });
+      },
+    }),
+
+    /**
+     * Read back the current workflow step graph for the supplied slug
+     * (or the active/unscoped graph). Returned via the tool message
+     * so the agent can introspect what it last emitted.
+     */
+    workflows_view_step_graph: tool({
+      description:
+        "Read back the current workflow step graph (steps + edges) so you can confirm what was emitted last. Returns the unscoped/active graph if no slug is supplied.",
+      inputSchema: z.object({
+        slug: z.string().min(1).optional(),
+      }),
+      execute: async ({ slug }) => {
+        return dispatch(
+          "view_step_graph",
+          slug ? { slug } : {},
+        );
+      },
+    }),
+
+    /**
+     * Flip a single node's run status (idle/active/success/error).
+     * Used during live runs to animate progress per step.
+     */
+    workflows_set_node_status: tool({
+      description:
+        "Set the run status of a single node in the visual workflow graph. Use during a run to flip nodes from idle -> active -> success/error.",
+      inputSchema: z.object({
+        node_id: z.string().min(1),
+        status: WF_NODE_STATUS,
+        slug: z.string().min(1).optional(),
+      }),
+      execute: async ({ node_id, status, slug }) => {
+        return dispatch("set_node_status", {
+          node_id,
+          status,
+          ...(slug ? { slug } : {}),
+        });
       },
     }),
   };

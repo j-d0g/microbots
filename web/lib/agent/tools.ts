@@ -357,6 +357,17 @@ export function v1WorkTools(ctx: AgentToolCtx) {
             args: { name, args: runArgs },
           },
         });
+        // Phase 4 stub (Option 1): the harness MCP does not emit per-step
+        // status events today, so we flip every node in the active
+        // workflow graph to `success` when the mocked run resolves.
+        // Honest hackathon-grade: a single flip after the run, no fake
+        // animation. Swap to per-step events when the harness gains them.
+        ctx.emit({
+          type: "ui.tool",
+          room: "workflows" as WindowKind,
+          tool: "set_all_node_statuses",
+          args: { status: "success", slug: name },
+        });
         const payload = {
           name,
           args: runArgs ?? {},

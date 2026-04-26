@@ -12,7 +12,7 @@
  * windows since the schema collapses them into one resource.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAgentStore } from "@/lib/store";
 import { useKgResource } from "@/lib/use-kg-resource";
 import {
@@ -23,7 +23,14 @@ import {
 import { KgShell, KgHeader } from "./kg-shell";
 import { cn } from "@/lib/cn";
 import { WorkflowGraphView } from "@/components/graph/workflow/WorkflowGraphView";
-import { skillChainToGraph } from "@/components/graph/workflow/types";
+import {
+  skillChainToGraph,
+  type NodeStatus,
+  type WorkflowStepEdge,
+  type WorkflowStepGraph,
+  type WorkflowStepNode,
+} from "@/components/graph/workflow/types";
+import { registerTools } from "@/lib/room-tools";
 
 export function WorkflowsWindow({
   payload,
@@ -37,6 +44,81 @@ export function WorkflowsWindow({
   const [editing, setEditing] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "graph">("list");
   const workflowGraphs = useAgentStore((s) => s.workflowGraphs);
+  const setWorkflowGraph = useAgentStore((s) => s.setWorkflowGraph);
+  const setNodeStatus = useAgentStore((s) => s.setNodeStatus);
+  const setAllNodeStatuses = useAgentStore((s) => s.setAllNodeStatuses);
+  const getWorkflowGraph = useAgentStore((s) => s.getWorkflowGraph);
+
+  // Register the three new agent-driven graph tools alongside the
+  // existing 13 workflow tools. Ui.tool events from the server land
+  // here via callRoomTool and mutate the in-memory graph slice. We
+  // also auto-flip to the Graph tab so the user sees the result.
+  useEffect(() => {
+    return registerTools("workflows", [
+      {
+        name: "update_step_graph",
+        description:
+          "Replace the visual workflow step graph (steps + edges).",
+        run: (args: Record<string, unknown>) => {
+          const steps = (args.steps as WorkflowStepNode[] | undefined) ?? [];
+          const edges = (args.edges as WorkflowStepEdge[] | undefined) ?? [];
+          const slug =
+            (args.slug as string | undefined) ?? null;
+          // Normalize: ensure each step has a status default.
+          const normalized: WorkflowStepGraph = {
+            steps: steps.map((s) => ({
+              ...s,
+              status: (s.status as NodeStatus | undefined) ?? "idle",
+              category: s.category ?? "processing",
+              type: s.type ?? "standard",
+            })),
+            edges,
+          };
+          setWorkflowGraph(slug, normalized);
+          setViewMode("graph");
+        },
+      },
+      {
+        name: "view_step_graph",
+        description:
+          "Read back the current workflow step graph for the supplied slug (or active graph).",
+        run: (args: Record<string, unknown>) => {
+          const slug = (args.slug as string | undefined) ?? null;
+          // Surface to console for the agent's read-back; the server
+          // tool's message already names the graph in the chat panel.
+          // eslint-disable-next-line no-console
+          console.debug(
+            "[workflows] view_step_graph",
+            slug,
+            getWorkflowGraph(slug),
+          );
+          setViewMode("graph");
+        },
+      },
+      {
+        name: "set_node_status",
+        description:
+          "Flip a single node's run status (idle/active/success/error).",
+        run: (args: Record<string, unknown>) => {
+          const nodeId = (args.node_id as string) ?? "";
+          const status = (args.status as NodeStatus) ?? "idle";
+          const slug = (args.slug as string | undefined) ?? null;
+          if (!nodeId) return;
+          setNodeStatus(nodeId, status, slug);
+        },
+      },
+      {
+        name: "set_all_node_statuses",
+        description:
+          "Flip every node's status — used by the run_workflow stub to mark success/error after a run.",
+        run: (args: Record<string, unknown>) => {
+          const status = (args.status as NodeStatus) ?? "idle";
+          const slug = (args.slug as string | undefined) ?? null;
+          setAllNodeStatuses(status, slug);
+        },
+      },
+    ]);
+  }, [setWorkflowGraph, setNodeStatus, setAllNodeStatuses, getWorkflowGraph]);
 
   const seed = (payload?.workflows as Workflow[] | undefined) ?? null;
   const fetcher = useCallback(
