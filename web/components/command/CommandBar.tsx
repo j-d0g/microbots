@@ -18,11 +18,19 @@ import { cn } from "@/lib/cn";
 const SUGGESTIONS = [
   "morning",
   "show me the graph",
+  "connect integrations",
   "open the bug triage workflow",
   "list services",
   "draft the friday update",
   "explain the weekly cadence",
 ];
+
+/** Suggestions that should bypass the agent and act on the store directly. */
+const DIRECT_SUGGESTIONS: Record<string, () => void> = {
+  "connect integrations": () => {
+    useAgentStore.getState().openWindow("composio_connect");
+  },
+};
 
 /**
  * Spotlight-style command bar.
@@ -332,6 +340,12 @@ export function CommandBar() {
                           <button
                             type="button"
                             onClick={() => {
+                              const direct = DIRECT_SUGGESTIONS[s];
+                              if (direct) {
+                                direct();
+                                handleClose();
+                                return;
+                              }
                               setInput(s);
                               submitQuery(s);
                             }}

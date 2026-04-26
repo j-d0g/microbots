@@ -33,6 +33,7 @@ export function Desktop() {
           "skills",
           "wiki",
           "settings",
+          "composio_connect",
         ];
         const idx = parseInt(e.key, 10) - 1;
         if (idx >= 0 && idx < rooms.length) {
