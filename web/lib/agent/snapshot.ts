@@ -152,6 +152,10 @@ export function renderGrid(windows: WindowSnapshot[]): string {
   const ordered = [...windows].sort((a, b) => a.zIndex - b.zIndex);
   ordered.forEach((win, i) => {
     if (i >= 26) return; // we only have 26 letters; clamp.
+    // Embedded rooms in chat-mode (and any tool-window mounted before its
+    // rect resolves) can land here without a `rect` field. Skip them so
+    // we don't crash with `Cannot read properties of undefined (reading 'w')`.
+    if (!win.rect) return;
     const letter = String.fromCharCode(65 + i); // A..Z
     const ch = win.focused ? letter : letter.toLowerCase();
     const x0 = Math.max(0, Math.floor((win.rect.x / 100) * GRID_COLS));

@@ -576,15 +576,21 @@ export function graphTools(ctx: AgentToolCtx) {
  * ------------------------------------------------------------------ */
 
 function pctRectToPx(
-  rect: { x: number; y: number; w: number; h: number },
-  viewport: { w: number; h: number },
+  rect: { x: number; y: number; w: number; h: number } | undefined,
+  viewport: { w: number; h: number } | undefined,
 ): { x: number; y: number; w: number; h: number } {
-  const usableH = Math.max(200, viewport.h - 80);
+  // Defensive: chat-mode embedded rooms can land here without a rect, and
+  // server-side snapshots may omit viewport entirely. Fall back to a
+  // full-canvas percentage rect on a 1280×720 viewport so downstream code
+  // gets coherent numbers instead of a `.w` crash on undefined.
+  const r = rect ?? { x: 0, y: 0, w: 100, h: 100 };
+  const v = viewport ?? { w: 1280, h: 720 };
+  const usableH = Math.max(200, v.h - 80);
   return {
-    x: Math.round((rect.x / 100) * viewport.w),
-    y: Math.round((rect.y / 100) * usableH),
-    w: Math.round((rect.w / 100) * viewport.w),
-    h: Math.round((rect.h / 100) * usableH),
+    x: Math.round((r.x / 100) * v.w),
+    y: Math.round((r.y / 100) * usableH),
+    w: Math.round((r.w / 100) * v.w),
+    h: Math.round((r.h / 100) * usableH),
   };
 }
 
