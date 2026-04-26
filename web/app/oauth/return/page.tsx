@@ -22,6 +22,28 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
+/**
+ * Posts a `composio-oauth` message to the popup opener if one exists.
+ * Exported so unit tests can drive the contract directly.
+ *
+ * Returns `true` if a postMessage was attempted (opener present),
+ * `false` otherwise. Swallows postMessage failures.
+ */
+export function notifyOpener(status: string | null): boolean {
+  if (typeof window === "undefined") return false;
+  const opener = window.opener as Window | null;
+  if (!opener) return false;
+  try {
+    opener.postMessage(
+      { kind: "composio-oauth", status: status ?? "unknown" },
+      window.location.origin,
+    );
+  } catch {
+    /* swallow — postMessage failures shouldn't block close */
+  }
+  return true;
+}
+
 export default function OAuthReturnPage() {
   const [hasOpener, setHasOpener] = useState<boolean | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -32,16 +54,8 @@ export default function OAuthReturnPage() {
     const s = url.searchParams.get("status");
     setStatus(s);
 
-    const opener = window.opener as Window | null;
-    if (opener) {
-      try {
-        opener.postMessage(
-          { kind: "composio-oauth", status: s ?? "unknown" },
-          window.location.origin,
-        );
-      } catch {
-        /* swallow — postMessage failures shouldn't block close */
-      }
+    const posted = notifyOpener(s);
+    if (posted) {
       setHasOpener(true);
       // Give the parent a beat to receive the message before closing.
       window.setTimeout(() => window.close(), 200);
