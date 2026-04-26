@@ -7,7 +7,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "lint": "next lint",
+    "lint": "tsc --noEmit && echo 'lint: typecheck-only (next lint dropped in Next 16; ESLint flat-config not yet wired — see VERIFY.md)'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
