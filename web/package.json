@@ -20,8 +20,10 @@
   "dependencies": {
     "@ai-sdk/mcp": "^1.0.29",
     "@ai-sdk/openai-compatible": "^2.0.41",
+    "@types/dagre": "^0.7.54",
     "ai": "^6.0.168",
     "clsx": "^2.1.1",
+    "dagre": "^0.8.5",
     "eventsource-parser": "^3.0.0",
     "framer-motion": "^11.11.17",
     "lucide-react": "^0.460.0",
@@ -29,6 +31,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-force-graph-2d": "^1.27.0",
+    "reactflow": "^11.11.4",
     "zod": "^4.3.6",
     "zustand": "^5.0.2"
   },
