@@ -1,9 +1,11 @@
 import { getStore } from "@/lib/store/instance";
+import type { State } from "@/lib/store/types";
 
 export const dynamic = "force-dynamic";
 
 function publicState() {
-  const { shepherd: _shepherd, ...state } = getStore().get();
+  const state = { ...getStore().get() } as Partial<State>;
+  delete state.shepherd;
   return state;
 }
 

@@ -1,6 +1,8 @@
 import { getStore } from "@/lib/store/instance";
+import type { State } from "@/lib/store/types";
 
 export async function GET() {
-  const { shepherd: _shepherd, ...state } = getStore().get();
+  const state = { ...getStore().get() } as Partial<State>;
+  delete state.shepherd;
   return Response.json(state);
 }

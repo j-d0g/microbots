@@ -54,7 +54,7 @@ describe("shepherd tools", () => {
     });
     expect(r.cardId).toBeTruthy();
     const card = store.get().cards.find((c) => c.id === r.cardId)!;
-    expect(card.kind).toBe("proposal");
+    if (card.kind !== "proposal") throw new Error("expected proposal");
     expect(card.status).toBe("open");
     expect(store.get().microbots.some((m) => m.id === "ci-watch")).toBe(false);
   });

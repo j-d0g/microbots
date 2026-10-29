@@ -46,3 +46,4 @@ data/
 .env*
 docs/screens/
 /.swc
+app/.well-known/

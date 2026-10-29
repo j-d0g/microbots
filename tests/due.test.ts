@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { selectDueMicrobots } from "@/lib/due";
-import { emptyState } from "@/lib/store/types";
 import { seedState } from "@/lib/store/seed";
 
 const now = Date.now();
