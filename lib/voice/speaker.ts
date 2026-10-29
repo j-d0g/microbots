@@ -8,6 +8,11 @@ class Speaker {
   private current: HTMLAudioElement | null = null;
   enabled = true;
 
+  setEnabled(on: boolean) {
+    this.enabled = on;
+    if (!on) this.hush();
+  }
+
   speak(text: string) {
     if (!this.enabled || !text.trim()) return;
     this.queue.push({ id: ++counter, text });

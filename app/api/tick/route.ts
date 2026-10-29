@@ -12,13 +12,12 @@ export async function POST() {
     try {
       await start(runMicrobot, [id]);
       started.push(id);
+      await store.update((s) => {
+        const m = s.microbots.find((x) => x.id === id);
+        if (m) m.nextRunAt = nextRunFrom(m.schedule.every);
+      });
     } catch {
-      // start failure surfaces as a missing run; the next tick retries
     }
-    await store.update((s) => {
-      const m = s.microbots.find((x) => x.id === id);
-      if (m) m.nextRunAt = nextRunFrom(m.schedule.every);
-    });
   }
   return Response.json({ started });
 }

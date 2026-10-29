@@ -54,12 +54,12 @@ export function ShepherdDock({ mock, speakerOn }: { mock: boolean; speakerOn: bo
   const lastAssistant = [...all].reverse().find((m) => m.role === "assistant");
 
   useEffect(() => {
-    if (!speakerOn || !lastAssistant || thinking) return;
+    if (!lastAssistant || thinking) return;
     const text = messageText(lastAssistant);
-    if (text && lastSpoken.current !== lastAssistant.id + text) {
-      lastSpoken.current = lastAssistant.id + text;
-      getSpeaker().speak(text);
-    }
+    const key = lastAssistant.id + text;
+    if (lastSpoken.current === key || !text) return;
+    lastSpoken.current = key;
+    if (speakerOn) getSpeaker().speak(text);
   }, [all, speakerOn, thinking, lastAssistant]);
 
   const send = useCallback(() => {

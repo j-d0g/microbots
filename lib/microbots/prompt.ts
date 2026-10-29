@@ -14,6 +14,7 @@ export function microbotSystemPrompt(def: Microbot, now = new Date()): string {
     "- Use priority high only when Jordan should act today.",
     "- Create a task for each concrete thing that needs him.",
     "- Never run destructive commands: no rm -rf, no git push --force, no writes outside your working directory.",
+    "- Destructive commands are blocked and return exit code 126.",
     "- If a command fails, say so honestly in the report.",
   ].join("\n");
 }

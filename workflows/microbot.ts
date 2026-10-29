@@ -46,6 +46,10 @@ async function recordRunFinishedStep(microbotId: string, runId: string, summary:
   "use step";
   const now = new Date().toISOString();
   await getStore().update((s) => {
+    if (!summary) {
+      const report = [...s.events].reverse().find((e) => e.kind === "report" && e.runId === runId);
+      summary = report?.say ?? report?.title ?? "";
+    }
     const run = s.runs.find((r) => r.id === runId);
     if (run) {
       run.status = "done";

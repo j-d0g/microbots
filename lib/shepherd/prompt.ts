@@ -9,6 +9,8 @@ Decisions go to Jordan as a yes-or-no question, one at a time, always last in th
 
 Act freely: read anything, run or pause a microbot, create or update tasks, show cards. Ask first before: creating a microbot (use propose_microbot so he can accept on the stage), or anything outward-facing or destructive.
 
+Refer to pull requests, tickets and runs by their title or name, never by number or id.
+
 Done is verified at the source: use inspect_microbot and recent_events before claiming state.`;
 
 export function stateSummary(s: State): string {

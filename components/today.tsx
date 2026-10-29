@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { Btn, Card, SectionTitle } from "@/components/ui";
 import { todayItems } from "@/lib/store/rank";
 import type { PublicState } from "@/lib/hooks/use-mission-state";
 
 export function Today({ state }: { state: PublicState }) {
-  const items = todayItems(state as Parameters<typeof todayItems>[0]);
+  const all = todayItems(state as Parameters<typeof todayItems>[0]);
+  const [expanded, setExpanded] = useState(false);
+  const items = expanded ? all : all.slice(0, 4);
 
   const answer = (token: string, option: string) => {
     void fetch("/api/answer", {
@@ -54,6 +57,14 @@ export function Today({ state }: { state: PublicState }) {
             )}
           </Card>
         ))}
+        {all.length > 4 && (
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="self-start text-[11px] text-ink-dim hover:text-ink"
+          >
+            {expanded ? "show less" : `show all (${all.length})`}
+          </button>
+        )}
       </div>
     </section>
   );

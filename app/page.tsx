@@ -21,7 +21,9 @@ export default function Page() {
   const seen = useRef(new Set<string>());
 
   const speaker = getSpeaker();
-  speaker.enabled = speakerOn;
+  useEffect(() => {
+    speaker.setEnabled(speakerOn);
+  }, [speakerOn, speaker]);
 
   useEffect(() => {
     for (const e of state.events) {

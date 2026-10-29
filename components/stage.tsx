@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Btn, Card, Chip, SectionTitle } from "@/components/ui";
 import type { Card as CardT } from "@/lib/store/types";
@@ -13,7 +14,10 @@ export function Stage({ cards }: { cards: CardT[] }) {
     });
   };
 
-  const visible = [...cards].reverse().filter((c) => c.kind !== "proposal" || c.status === "open");
+  const [showOlder, setShowOlder] = useState(false);
+  const all = [...cards].reverse().filter((c) => c.kind !== "proposal" || c.status === "open");
+  const visible = showOlder ? all : all.slice(0, 3);
+  const older = all.length - 3;
 
   return (
     <section>
@@ -60,6 +64,14 @@ export function Stage({ cards }: { cards: CardT[] }) {
             )}
           </Card>
         ))}
+        {older > 0 && (
+          <button
+            onClick={() => setShowOlder(!showOlder)}
+            className="self-start text-[11px] text-ink-dim hover:text-ink"
+          >
+            {showOlder ? "show less" : `older (${older})`}
+          </button>
+        )}
       </div>
     </section>
   );
