@@ -44,6 +44,5 @@ next-env.d.ts
 data/
 .workflow-data/
 .env*
-docs/screens/
 /.swc
 app/.well-known/

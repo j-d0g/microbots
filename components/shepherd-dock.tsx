@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Btn, Chip } from "@/components/ui";
@@ -101,7 +101,11 @@ export function ShepherdDock({ mock, speakerOn }: { mock: boolean; speakerOn: bo
     setListening(true);
   };
 
-  const hasMic = typeof window !== "undefined" && "webkitSpeechRecognition" in window;
+  const hasMic = useSyncExternalStore(
+    () => () => {},
+    () => "webkitSpeechRecognition" in window,
+    () => false,
+  );
 
   return (
     <section className="border-t border-line-soft bg-panel px-5 py-3">

@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# microbots v2
 
-## Getting Started
+Mission Control for your agents. You talk to one Shepherd (voice or text); it watches a fleet of
+microbots — agents on a schedule, built as durable workflows — bubbles up what needs you, and shows
+the state of play on one calm screen. See `DESIGN.md` for the contract.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Environment (`.env.local`, see `.env.example`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| var | purpose |
+|---|---|
+| `AI_GATEWAY_API_KEY` | models resolve as `provider/model` through the Vercel AI Gateway |
+| `OPENAI_API_KEY` | `/api/tts` |
+| `SANDBOX_PROVIDER` | `local` (default); `vercel` is a stub extension point |
+| `NEXT_PUBLIC_MOCK=1` | render the page from `lib/store/fixture.ts` — no keys, no workflows |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`pnpm dev` with no keys still renders the seeded fleet; runs will fail honestly in the feed.
+With `NEXT_PUBLIC_MOCK=1` the dock echoes instead of calling the Shepherd.
 
-## Learn More
+## The three seeds
 
-To learn more about Next.js, take a look at the following resources:
+| id | every | what it does |
+|---|---|---|
+| `hello` | manual | asks you English or French, greets you — the 30-second smoke test |
+| `pr-shepherd` | 1h | `gh`-driven watch of your open PRs; one task per PR that needs you |
+| `standup` | 6h | what you shipped in the last 24 h |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Add a microbot
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Two ways:
 
-## Deploy on Vercel
+1. Ask the Shepherd — it calls `propose_microbot`, a card lands on the stage, you accept it.
+2. Edit `lib/store/seed.ts` (only applies when `data/state.json` does not exist) or POST nothing —
+   a microbot is just a row: mission + schedule + tool allowlist (`run_command`, `web_fetch`,
+   `create_task`, `report`, `ask_user`). One generic workflow (`workflows/microbot.ts`) runs any of them.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Verify
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm check-types && pnpm lint && pnpm test
+pnpm dev
+curl -X POST localhost:3000/api/microbots/hello/run   # then watch /api/state → answer the ask via POST /api/answer
+npx workflow inspect runs                            # the durable run in the local World (.workflow-data/)
+npx workflow web                                     # run/step inspector UI
+```
+
+State lives in `data/state.json` (gitignored). The local World lives in `.workflow-data/` (gitignored).
+Screenshots from the verification run are in `docs/screens/`.
