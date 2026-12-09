@@ -4,7 +4,7 @@ export
 PYTHON := uv run python
 KG     := knowledge_graph
 
-.PHONY: install db-up db-down db-schema db-seed db-reset db-query db-export ingest-seed wiki-reset wiki-cat ingest composio-ingest composio-auth wiki test e2e synth-corpus rerecord-goldens eval eval-report surface snapshot restore-demo daemon-cycle scrub
+.PHONY: install db-up db-down db-schema db-seed db-reset db-query db-export ingest-seed wiki-reset wiki-cat ingest composio-ingest composio-auth wiki test e2e synth-corpus rerecord-goldens eval eval-report surface snapshot restore-demo daemon-cycle scrub migrate anonymize demo-prep
 
 install:
 	uv sync
@@ -125,3 +125,20 @@ daemon-cycle: ingest surface
 # Add `--dry` for a preview: `make scrub ARGS=--dry`.
 scrub:
 	cd $(KG) && $(PYTHON) -m candidates.scrub $(ARGS)
+
+# Migrate local Surreal to be API-compliant with main:
+# delete e2e test pollution, ensure user_profile:default, seed integration rows.
+# Idempotent. Use ARGS=--dry to preview.
+migrate:
+	cd $(KG) && $(PYTHON) -m candidates.migrate $(ARGS)
+
+# Trim entities to ~25 demo-core + anonymize colleague names consistently +
+# enrich user_profile with Agemo-style preference fields.
+# Use ARGS=--dry to preview.
+anonymize:
+	cd $(KG) && $(PYTHON) -m candidates.anonymize $(ARGS)
+
+# Full demo-prep pipeline: scrub secrets -> migrate to API shape ->
+# trim+anonymize -> resurface candidates -> dump snapshot.
+# Run after every fresh ingest to get back to a clean shareable state.
+demo-prep: scrub migrate anonymize surface snapshot
